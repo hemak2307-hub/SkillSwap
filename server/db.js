@@ -5,7 +5,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { createInitialState } from '../src/logic/seedData.js';
 import { hashPassword } from './auth.js';
 
-export const DEFAULT_DB_PATH = path.resolve(process.cwd(), 'data', 'skillswap.db');
+export const DEFAULT_DB_PATH = process.env.VERCEL
+  ? path.join('/tmp', 'skillswap.db')
+  : path.resolve(process.cwd(), 'data', 'skillswap.db');
 
 export function openDatabase(dbPath = process.env.SKILLSWAP_DB_PATH || DEFAULT_DB_PATH) {
   if (dbPath !== ':memory:') {

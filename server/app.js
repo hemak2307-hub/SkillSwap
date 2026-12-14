@@ -40,6 +40,17 @@ function sendJson(res, statusCode, payload) {
 }
 
 function readJsonBody(req) {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      if (!req.body) return Promise.resolve({});
+      try {
+        return Promise.resolve(JSON.parse(req.body));
+      } catch {
+        return Promise.reject(new Error('Invalid JSON body'));
+      }
+    }
+    return Promise.resolve(req.body ?? {});
+  }
   return new Promise((resolve, reject) => {
     let raw = '';
     req.on('data', (chunk) => {
@@ -70,12 +81,16 @@ function extractAuthUser(req, db) {
   return userExists ? payload.userId : null;
 }
 
-export function createServerApp(db, options = {}) {
+export function createRequestHandler(db, options = {}) {
   const distDir = options.distDir || path.resolve(process.cwd(), 'dist');
 
-  return http.createServer(async (req, res) => {
+  return async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    const pathname = url.pathname;
+    let pathname = url.pathname;
+    if ((pathname === '/api' || pathname === '/api/index') && url.searchParams.has('__path')) {
+      const rewritten = url.searchParams.get('__path') || '';
+      pathname = rewritten ? `/api/${rewritten.replace(/^\/+/, '')}` : '/api';
+    }
     const method = req.method || 'GET';
 
     // CORS headers for local dev flexibility
@@ -269,5 +284,9 @@ export function createServerApp(db, options = {}) {
       console.error('[SkillSwap Server Error]', err);
       sendJson(res, 500, { ok: false, error: err.message || 'Internal server error' });
     }
-  });
+  };
+}
+
+export function createServerApp(db, options = {}) {
+  return http.createServer(createRequestHandler(db, options));
 }
